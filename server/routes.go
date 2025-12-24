@@ -47,6 +47,7 @@ import (
 	"github.com/ollama/ollama/template"
 	"github.com/ollama/ollama/thinking"
 	"github.com/ollama/ollama/tools"
+	"github.com/ollama/ollama/app/personas"
 	"github.com/ollama/ollama/types/errtypes"
 	"github.com/ollama/ollama/types/model"
 	"github.com/ollama/ollama/version"
@@ -419,9 +420,12 @@ func (s *Server) GenerateHandler(c *gin.Context) {
 		} else {
 			var msgs []api.Message
 			if req.System != "" {
+			// Support using built-in persona names as system prompts.
+			if p, ok := personas.PersonaByName(req.System); ok {
+				msgs = append(msgs, api.Message{Role: "system", Content: p})
+			} else {
 				msgs = append(msgs, api.Message{Role: "system", Content: req.System})
-			} else if m.System != "" {
-				msgs = append(msgs, api.Message{Role: "system", Content: m.System})
+			}
 			}
 
 			if req.Context == nil {

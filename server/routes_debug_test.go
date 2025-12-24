@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -203,6 +204,32 @@ func TestGenerateDebugRenderOnly(t *testing.T) {
 					}
 				}
 			})
+		}
+	}
+
+	// Additional test: ensure persona name is resolved into a system prompt
+	for _, stream := range []bool{false, true} {
+		req := api.GenerateRequest{
+			Model:           "test-model",
+			Prompt:          "User question",
+			System:          "sovereign",
+			Template:        "{{range .Messages}}{{if eq .Role \"system\"}}SYSTEM:{{.Content}}{{end}}{{end}}{{range .Messages}}{{if eq .Role \"user\"}}{{.Content}}{{end}}{{end}}",
+			DebugRenderOnly: true,
+		}
+		req.Stream = &stream
+		w := createRequest(t, s.GenerateHandler, req)
+		if w.Code != http.StatusOK {
+			t.Fatalf("expected status %d, got %d, body: %s", http.StatusOK, w.Code, w.Body.String())
+		}
+
+		var response api.GenerateResponse
+		if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
+			t.Fatalf("failed to unmarshal response: %v", err)
+		}
+
+		// The rendered template should include the persona content (case-insensitive check)
+		if !strings.Contains(strings.ToLower(response.DebugInfo.RenderedTemplate), "the sovereign") {
+			t.Fatalf("expected persona content in rendered template, got: %s", response.DebugInfo.RenderedTemplate)
 		}
 	}
 }
